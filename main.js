@@ -209,11 +209,39 @@ function update() {
   if (!over() && game.turn() !== state.side) compute();
 }
 let audio;
+function glide({ from, to, flags }) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  function slide(start, end) {
+    const origin = $('[data-a="sq-' + start + '"]');
+    const destination = $('[data-a="sq-' + end + '"]');
+    const svg = destination.querySelector("svg");
+    const x = origin.offsetLeft - destination.offsetLeft;
+    const y = origin.offsetTop - destination.offsetTop;
+    destination.style.zIndex = 3;
+    const animation = svg.animate(
+      [
+        { transform: "translate(" + x + "px," + y + "px)" },
+        {
+          transform:
+            "translate(" + x * 0.42 + "px," + y * 0.42 + "px) scale(1.09)",
+          offset: 0.52,
+        },
+        { transform: "translate(0,0)" },
+      ],
+      { duration: 320, easing: "cubic-bezier(.22,.62,.28,1)" },
+    );
+    animation.onfinish = () => (destination.style.zIndex = "");
+  }
+  slide(from, to);
+  if (flags.includes("k")) slide("h" + from[1], "f" + from[1]);
+  if (flags.includes("q")) slide("a" + from[1], "d" + from[1]);
+}
 function move(m) {
   cancel();
   if (lesson !== null) return practice(m);
-  game.move(m);
+  const played = game.move(m);
   update();
+  glide(played);
   if (!state.mute && audio) {
     const osc = audio.createOscillator(),
       gain = audio.createGain();
@@ -375,6 +403,14 @@ function education(action, v) {
     dialog(
       "مسیر یادگیری",
       progress() +
+        (state.done.length < lessons.length
+          ? btn(
+              "lesson-" + lessons.findIndex((_, i) => !state.done.includes(i)),
+              GraduationCap,
+              state.done.length ? "ادامهٔ یادگیری" : "شروع مسیر",
+              "primary",
+            )
+          : "") +
         lessons
           .map(
             ([name], i) =>
@@ -471,6 +507,7 @@ function practice(m) {
         " به " +
         reply.to;
       render();
+      glide(reply);
     }, 550);
   } else {
     solved = true;
@@ -479,6 +516,7 @@ function practice(m) {
     save();
   }
   render();
+  if (played.lan === answer) glide(played);
 }
 function lessonView() {
   const [title, , , text, first, , tasks] = lessons[lesson];
@@ -490,8 +528,8 @@ function lessonView() {
   const count = (line.length + 1) / 2;
   const last = lesson === lessons.length - 1;
   return `<div class="arena"><div class="player row"><strong>${title}</strong>${btn("learn", BookOpen, "همهٔ درس‌ها", "ghost")}</div>${board()}<div class="player row"><em>${solved ? "آفرین! تمرین حل شد" : task}</em></div></div>
-<aside><section class="coach"><div><em>درس ${fa(lesson + 1)} از ${fa(lessons.length)}</em>${count > 1 ? '<span class="tag">گام ' + fa(step / 2 + 1) + " از " + fa(count) + "</span>" : ""}<h2>${title}</h2><p>${text}</p></div>
-<div class="tip"><strong>${icon(solved ? Sparkles : Lightbulb)}${solved ? "نتیجهٔ حرکت" : "تمرین روی صفحه"}</strong><p>${solved ? "" : task}${feedback ? " " + feedback : ""}</p></div>
+<aside><section class="coach"><div><em>درس ${fa(lesson + 1)} از ${fa(lessons.length)}</em>${count > 1 ? '<span class="tag">گام ' + fa(step / 2 + 1) + " از " + fa(count) + "</span>" : ""}<h2>${title}</h2>${count > 1 ? '<div class="steps">' + Array.from({ length: count }, (_, i) => '<span class="' + (solved || i < step / 2 ? "complete" : i === step / 2 ? "current" : "") + '"></span>').join("") + "</div>" : ""}<p>${text}</p></div>
+<div class="tip ${solved ? "success" : ""}" aria-live="polite"><strong>${icon(solved ? Sparkles : Lightbulb)}${solved ? "نتیجهٔ حرکت" : "تمرین روی صفحه"}</strong><p>${solved ? "" : task}${feedback ? " " + feedback : ""}</p></div>
 ${replying ? "" : solved ? btn(last ? "stats" : "lesson-" + (lesson + 1), ChevronLeft, last ? "دیدن پیشرفت" : "درس بعدی", "primary") : btn("answer", Lightbulb, "نمایش راه‌حل", "primary")}
 ${btn("lesson-" + lesson, RefreshCw, "تکرار تمرین", "ghost")}${btn("play", Swords, "بازگشت به بازی")}</section></aside>`;
 }

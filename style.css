@@ -156,7 +156,6 @@ dialog {
 .board .last {
   box-shadow: inset 0 0 0 60px #ffdb5055;
 }
-.board button:hover,
 .board .select,
 .board .hint {
   background: #60ddc6;
@@ -507,5 +506,276 @@ h4 {
     height: auto;
     min-height: 55px;
     padding: 7px;
+  }
+}
+
+/* Moonlit backdrop and frosted edges */
+#sky::before,
+#sky::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+#sky::before {
+  width: clamp(54px, 6vw, 102px);
+  aspect-ratio: 1;
+  top: 22%;
+  left: 5%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 32% 28%,
+    #fff,
+    #fff1fc 32%,
+    #d1c5ff 75%,
+    #9c8ced
+  );
+  box-shadow:
+    0 0 22px #efdeff77,
+    0 0 95px 40px #cc93ff59,
+    0 0 0 13px #fff1,
+    0 0 0 33px #fff1;
+}
+#sky::after {
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 87% 28%, #53edee2b, transparent 34%),
+    radial-gradient(ellipse at 27% 100%, #ad6fff33, transparent 44%);
+}
+#sky > svg {
+  position: relative;
+}
+.arena,
+section,
+dialog {
+  border-color: #d6c6ff42;
+  box-shadow:
+    inset 0 1px 0 #ffffff20,
+    inset 0 -12px 50px #110c391f,
+    0 24px 60px #0a041d57;
+}
+.board {
+  box-shadow:
+    0 0 0 1px #fff5,
+    0 0 0 6px #100c2938,
+    0 8px 26px #10082163;
+}
+.board button {
+  background-image: linear-gradient(145deg, #fff1, transparent 50%, #3020560d);
+}
+.board .last {
+  box-shadow: inset 0 0 0 90px #6fffe659;
+}
+.board .select,
+.board .hint {
+  box-shadow: inset 0 0 0 3px #a0fff0;
+  background-color: #5dd4bf;
+}
+.board .check {
+  background-color: #fa7d93;
+}
+.hero {
+  background:
+    radial-gradient(ellipse at 80% 75%, #aa79ff88, transparent 55%),
+    linear-gradient(125deg, #2c2552ed 20%, #7450bceb);
+}
+.hero > div:before {
+  content: "";
+  position: absolute;
+  right: 2%;
+  top: 9%;
+  height: 100%;
+  aspect-ratio: 1;
+  border: 1px solid #fff3;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 13px #fff1,
+    0 0 0 28px #fff1;
+}
+.hero .ghost {
+  position: relative;
+  background: #160e372f;
+}
+.tip {
+  background: linear-gradient(120deg, #8c68ff18, #cebaff17);
+}
+.tip.success {
+  background: #45ffd616;
+  border-color: #76ffda55;
+}
+.success strong,
+.chosen {
+  color: var(--accent);
+}
+.actions {
+  border-radius: 16px;
+  background: #100d282b;
+  padding: 4px;
+}
+.coach .tag {
+  float: left;
+}
+.steps {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0;
+}
+.steps span {
+  height: 5px;
+  flex: 1;
+  background: #ffffff25;
+  border-radius: 6px;
+}
+.steps .complete {
+  background: var(--accent);
+}
+.steps .current {
+  background: #bb9cff;
+}
+dialog h4 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+dialog h4:after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: linear-gradient(90deg, transparent, #76fbe984);
+}
+progress {
+  appearance: none;
+  height: 7px;
+  border-radius: 12px;
+  overflow: hidden;
+}
+progress::-webkit-progress-bar {
+  background: #ffffff19;
+}
+progress::-webkit-progress-value {
+  background: linear-gradient(90deg, #9876ff, #65f3dc);
+}
+button:focus-visible {
+  outline: 3px solid #82ffeb;
+  outline-offset: -3px;
+}
+@media (max-width: 1180px) {
+  #sky:before {
+    top: 12%;
+    left: 1%;
+  }
+}
+@media (max-width: 800px) {
+  #sky:before {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  button {
+    transition:
+      background-color 0.22s,
+      border-color 0.22s,
+      box-shadow 0.25s,
+      transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1),
+      color 0.2s;
+  }
+  .board .piece,
+  .hero img,
+  button > svg {
+    transition:
+      transform 0.28s cubic-bezier(0.2, 0.75, 0.3, 1),
+      filter 0.24s;
+  }
+  .board .select .piece {
+    transform: translateY(-5%) scale(1.06);
+  }
+  .target:after {
+    animation: appear 0.24s ease-out;
+  }
+  dialog[open] {
+    animation: arrive 0.28s ease-out;
+  }
+  dialog[open]::backdrop {
+    animation: fade 0.24s;
+  }
+  .board .check .piece {
+    animation: warn 0.28s ease-in-out;
+  }
+  #sky circle:nth-child(5n) {
+    animation: shine 4s ease-in-out infinite alternate;
+  }
+  #sky circle:nth-child(7n) {
+    animation-delay: -2s;
+  }
+  @media (hover: hover) {
+    button:not(.board button):hover {
+      transform: translateY(-2px);
+      border-color: #b9ffef70;
+    }
+    button:not(.board button):active {
+      transform: scale(0.96);
+    }
+    .board button:hover .piece {
+      transform: translateY(-6%) scale(1.075);
+      filter: drop-shadow(0 5px 3px #160e3644);
+    }
+    .hero:hover img {
+      transform: translateY(-3%) rotate(-4deg);
+    }
+    .actions button:hover svg,
+    .square:hover svg {
+      transform: scale(1.12) rotate(-6deg);
+    }
+  }
+}
+@media (hover: hover) {
+  .board button:hover {
+    box-shadow:
+      inset 0 0 0 3px #cafff8ad,
+      inset 0 0 0 80px #88fff737;
+  }
+  .primary:hover {
+    box-shadow: 0 6px 26px #45ffcc52;
+  }
+  .actions button:hover,
+  .choice:hover,
+  .square:hover {
+    color: #8ffff0;
+    background: #7cfde712;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+@keyframes shine {
+  to {
+    opacity: 0.08;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+}
+@keyframes warn {
+  25% {
+    transform: translateX(-5%);
+  }
+  75% {
+    transform: translateX(5%);
   }
 }
