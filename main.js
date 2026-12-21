@@ -1,3 +1,5 @@
+import BotWorker from "./worker.js?worker&inline";
+import avatarUrl from "./bot.svg?inline";
 import "@fontsource-variable/vazirmatn";
 import "./style.css";
 import { Chess } from "chess.js";
@@ -33,11 +35,19 @@ const icon = (i) =>
   createElement(i, { width: 21, height: 21, "stroke-width": 1.8 }).outerHTML;
 const btn = (action, i, title, cls = "", small = false) =>
   `<button data-a="${action}" title="${title}" class="${cls}">${i ? icon(i) : ""}${small ? "" : title}</button>`;
-const state = JSON.parse(
-  localStorage.rokh ||
-    '{"level":0,"side":"w","moves":[],"done":[],"results":[]}',
-);
-const save = () => (localStorage.rokh = JSON.stringify(state));
+const state = { level: 0, side: "w", moves: [], done: [], results: [] };
+try {
+  Object.assign(state, JSON.parse(localStorage.rokh || "{}"));
+} catch {
+  console.warn("Local storage unavailable");
+}
+function save() {
+  try {
+    localStorage.rokh = JSON.stringify(state);
+  } catch {
+    console.warn("Could not save progress");
+  }
+}
 let game = new Chess(),
   selected,
   flip = state.side === "b",
@@ -51,7 +61,7 @@ state.moves.forEach((m) => game.move(m));
 $("#sky").innerHTML = landscape();
 const bot = () => bots[state.level];
 const avatar = () =>
-  `<img src="/bot.svg" style="filter:hue-rotate(${bot()[5]}deg)" alt="">`;
+  `<img src="${avatarUrl}" style="filter:hue-rotate(${bot()[5]}deg)" alt="">`;
 const names = { k: "شاه", q: "وزیر", n: "اسب", b: "فیل", p: "سرباز", r: "رخ" };
 function dialog(title, content) {
   modal.innerHTML = `<div class="row"><h2>${title}</h2>${btn("close", X, "بستن", "square", true)}</div>${content}`;
@@ -168,9 +178,7 @@ function compute(help = false) {
   render();
   timer = setTimeout(
     () => {
-      worker = new Worker(new URL("./worker.js", import.meta.url), {
-        type: "module",
-      });
+      worker = new BotWorker();
       worker.onmessage = ({ data }) => {
         cancel();
         if (help) {
@@ -250,7 +258,7 @@ function picker() {
       bots
         .map(
           ([name, rating, label, , , h], i) =>
-            `<button class="choice ${level === i ? "chosen" : ""}" data-a="bot-${i}"><img width="40" style="filter:hue-rotate(${h}deg)" src="/bot.svg">${name} • ${label}<b>${fa(rating)}</b></button>`,
+            `<button class="choice ${level === i ? "chosen" : ""}" data-a="bot-${i}"><img width="40" style="filter:hue-rotate(${h}deg)" src="${avatarUrl}">${name} • ${label}<b>${fa(rating)}</b></button>`,
         )
         .join("") +
       `<div class="tabs">${btn("side-w", null, "سفید", side === "w" ? "active" : "")}${btn("side-b", null, "سیاه", side === "b" ? "active" : "")}</div>${state.moves.length && !over() ? "<p>بازی فعلی جایگزین می‌شود.</p>" : ""}${btn("start", Swords, "شروع بازی", "primary")}`,

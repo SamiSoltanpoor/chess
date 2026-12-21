@@ -13,7 +13,22 @@ try {
     errors.push(e);
     console.error(e);
   });
-  await p.goto("http://localhost:5173", { waitUntil: "networkidle" });
+  const url = "http://localhost:5173/";
+  const requests = [];
+  if (!process.env.DEV) {
+    await p.route("**/*", (route) => {
+      if (route.request().url() === url)
+        return route.fulfill({
+          path: "index.html",
+          contentType: "text/html; charset=utf-8",
+        });
+      requests.push(route.request().url());
+      return route.abort();
+    });
+  }
+  await p.goto(url, { waitUntil: "networkidle" });
+  await p.waitForSelector(".board");
+  assert(await p.locator(".hero img").evaluate((img) => img.naturalWidth > 0));
   const click = (a) =>
     p
       .locator('[data-a="' + a + '"]')
@@ -53,6 +68,7 @@ try {
   await p.reload();
   await click("stats");
   assert.equal(await p.locator("progress").evaluate((e) => e.value), 24);
+  assert.deepEqual(requests, []);
   assert.equal(errors.length, 0);
 } finally {
   await browser.close();
