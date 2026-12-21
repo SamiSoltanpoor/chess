@@ -8,7 +8,7 @@ bots.forEach(([name], i) =>
     for (const m of ["f3", "e5", "g4"]) g.move(m);
     const move = choose(g.fen(), i);
     assert(g.moves().includes(move));
-    if (i === 4) assert.equal(move, "Qh4#");
+    assert.equal(move, "Qh4#");
   }),
 );
 import { lines } from "./openings.js";
@@ -33,4 +33,13 @@ test("every bot varies its first move with either color", () => {
       }
     }
   }
+});
+test("experienced bots avoid a defended pawn that costs their queen", () => {
+  const fen = "6k1/8/8/3p4/4p3/8/4Q3/6K1 w - - 0 1";
+  for (const level of [2, 3, 4]) assert.notEqual(choose(fen, level), "Qxe4");
+});
+test("bots take a free queen", () => {
+  const fen = "7k/8/8/8/8/4q3/3P4/6K1 w - - 0 1";
+  for (let level = 0; level < 5; level++)
+    assert.equal(choose(fen, level), "dxe3");
 });

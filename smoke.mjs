@@ -75,6 +75,19 @@ try {
   await p.waitForFunction(
     () => JSON.parse(localStorage.rokh).moves.length === 1,
   );
+  const firstMove = await p.evaluate(
+    () => JSON.parse(localStorage.rokh).moves[0],
+  );
+  await p.reload();
+  await click("new");
+  await click("start");
+  await p.waitForFunction(
+    () => JSON.parse(localStorage.rokh).moves.length === 1,
+  );
+  assert.notEqual(
+    await p.evaluate(() => JSON.parse(localStorage.rokh).moves[0]),
+    firstMove,
+  );
   await click("learn");
   await click("lesson-0");
   for (const [i, [, , line]] of lessons.entries()) {

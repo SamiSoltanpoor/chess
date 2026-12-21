@@ -332,8 +332,8 @@ function picker() {
     `<p>سطح حریف را انتخاب کنید. امتیازها تقریبی‌اند.</p>` +
       bots
         .map(
-          ([name, rating, label, , , h], i) =>
-            `<button class="choice ${level === i ? "chosen" : ""}" data-a="bot-${i}"><img width="40" style="filter:hue-rotate(${h}deg)" src="${avatarUrl}">${name} • ${label}<b>${fa(rating)}</b></button>`,
+          ([name, rating, label, , , h, style], i) =>
+            `<button class="choice ${level === i ? "chosen" : ""}" data-a="bot-${i}"><img width="40" style="filter:hue-rotate(${h}deg)" src="${avatarUrl}">${name} • ${label} • ${style}<b>${fa(rating)}</b></button>`,
         )
         .join("") +
       `<div class="tabs">${btn("side-w", null, "سفید", side === "w" ? "active" : "")}${btn("side-b", null, "سیاه", side === "b" ? "active" : "")}</div>${state.moves.length && !over() ? "<p>بازی فعلی جایگزین می‌شود.</p>" : ""}${btn("start", Swords, "شروع بازی", "primary")}`,
