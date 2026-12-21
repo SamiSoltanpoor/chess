@@ -1,0 +1,354 @@
+import "@fontsource-variable/vazirmatn";
+import "./style.css";
+import { Chess } from "chess.js";
+import { bots } from "./engine";
+import { piece, landscape } from "./art";
+import {
+  createElement,
+  Swords,
+  Volume2,
+  VolumeX,
+  Settings,
+  Undo2,
+  RefreshCw,
+  Lightbulb,
+  Repeat2,
+  History,
+  Sparkles,
+  Plus,
+  X,
+  UserRound,
+  Infinity as Infinite,
+  ChevronLeft,
+  GraduationCap,
+  ChartNoAxesColumn,
+  BookOpen,
+  ArrowLeftRight,
+  Flag,
+} from "lucide";
+const $ = (s) => document.querySelector(s),
+  modal = $("dialog");
+const fa = (n) => String(n).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d]);
+const icon = (i) =>
+  createElement(i, { width: 21, height: 21, "stroke-width": 1.8 }).outerHTML;
+const btn = (action, i, title, cls = "", small = false) =>
+  `<button data-a="${action}" title="${title}" class="${cls}">${i ? icon(i) : ""}${small ? "" : title}</button>`;
+const state = JSON.parse(
+  localStorage.rokh ||
+    '{"level":0,"side":"w","moves":[],"done":[],"results":[]}',
+);
+const save = () => (localStorage.rokh = JSON.stringify(state));
+let game = new Chess(),
+  selected,
+  flip = state.side === "b",
+  tab = 0,
+  worker,
+  timer,
+  hint,
+  thinking = false,
+  lesson = null;
+state.moves.forEach((m) => game.move(m));
+$("#sky").innerHTML = landscape();
+const bot = () => bots[state.level];
+const avatar = () =>
+  `<img src="/bot.svg" style="filter:hue-rotate(${bot()[5]}deg)" alt="">`;
+const names = { k: "شاه", q: "وزیر", n: "اسب", b: "فیل", p: "سرباز", r: "رخ" };
+function dialog(title, content) {
+  modal.innerHTML = `<div class="row"><h2>${title}</h2>${btn("close", X, "بستن", "square", true)}</div>${content}`;
+  modal.showModal();
+}
+function board() {
+  const last = game.history({ verbose: true }).at(-1);
+  const targets = selected
+    ? game.moves({ square: selected, verbose: true }).map((m) => m.to)
+    : [];
+  return (
+    '<div class="board" dir="ltr">' +
+    Array.from({ length: 64 }, (_, i) => {
+      const j = flip ? 63 - i : i,
+        r = Math.floor(j / 8),
+        c = j % 8,
+        s = "abcdefgh"[c] + (8 - r),
+        p = game.get(s);
+      return `<button aria-label="${s}" data-a="sq-${s}" class="${(r + c) % 2 ? "dark" : ""} ${selected === s ? "select" : ""} ${!state.hide && targets.includes(s) ? "target" : ""} ${[last?.from, last?.to].includes(s) ? "last" : ""} ${hint && [hint.from, hint.to].includes(s) ? "hint" : ""} ${p?.type === "k" && p.color === game.turn() && game.inCheck() ? "check" : ""}">${i % 8 === 0 ? "<small>" + s[1] + "</small>" : ""}${i >= 56 ? "<sub>" + s[0] + "</sub>" : ""}${p ? piece(p) : ""}</button>`;
+    }).join("") +
+    "</div>"
+  );
+}
+function player(color) {
+  const me = color === state.side;
+  return `<div class="player row"><span class="avatar">${me ? icon(UserRound) : avatar()}</span><strong>${me ? "شما" : bot()[0]}</strong><span class="tag">${me ? (color === "w" ? "سفید" : "سیاه") : fa(bot()[1])}</span><span class="captures">${game
+    .history({ verbose: true })
+    .filter((m) => m.color === color && m.captured)
+    .map((m) => piece({ type: m.captured, color: me ? "w" : "b" }))
+    .join(
+      "",
+    )}</span>${game.turn() === color && !over() ? "<i></i>" : ""}${icon(Infinite)}</div>`;
+}
+function over() {
+  return state.resigned || game.isGameOver();
+}
+function status() {
+  if (state.resigned) return "تسلیم شدید";
+  if (game.isCheckmate())
+    return game.turn() === state.side
+      ? "کیش و مات! باختید"
+      : "کیش و مات! بردید";
+  if (game.isDraw())
+    return game.isStalemate() ? "پات • مساوی" : "بازی مساوی شد";
+  return (
+    (game.inCheck() ? "کیش! " : "") +
+    (game.turn() === state.side ? "نوبت شماست" : bot()[0] + " فکر می‌کند…")
+  );
+}
+function advice() {
+  if (over()) return "حرکت‌ها را مرور کنید یا بازی تازه‌ای شروع کنید.";
+  if (hint)
+    return `${names[hint.piece]} را از ${hint.from} به ${hint.to} ببرید. ${hint.san.includes("#") ? "این حرکت مات می‌کند!" : hint.captured ? "با این حرکت مهره می‌گیرید." : "بعد از حرکت، تهدیدهای حریف را بررسی کنید."}`;
+  if (thinking) return "در حال بررسی حرکت‌ها…";
+  if (game.inCheck())
+    return "با جابه‌جایی شاه، گرفتن مهاجم یا بستن مسیر حمله، کیش را رفع کنید.";
+  if (selected)
+    return (
+      names[game.get(selected).type] +
+      " در " +
+      selected +
+      " • " +
+      fa(game.moves({ square: selected, verbose: true }).length) +
+      " حرکت ممکن. برای حرکت، خانهٔ مشخص‌شده را انتخاب کنید."
+    );
+  if (game.history().length < 2)
+    return "بازی را با حرکت سرباز جلوی شاه یا وزیر شروع کنید تا مرکز صفحه را در اختیار بگیرید.";
+  if (game.history().length < 10)
+    return "اسب‌ها و فیل‌ها را زود وارد بازی کنید. سعی کنید با یک مهره چند بار پشت سر هم حرکت نکنید.";
+  return "قبل از هر حرکت، کیش‌ها، گرفتن مهره‌ها و تهدیدهای هر دو طرف را بررسی کنید.";
+}
+function panel() {
+  return `<aside><section class="hero"><div>${avatar()}</div><article><small>حریف شما</small><h2>${bot()[0]} <span class="tag">${fa(bot()[1])}</span></h2><em>${bot()[2]}</em></article>${btn("new", ArrowLeftRight, "تغییر حریف", "ghost")}</section>
+<section class="coach"><div class="tabs">${btn("guide", Sparkles, "مربی هوشمند", tab ? "" : "active")}${btn("log", History, "تاریخچه حرکات", tab ? "active" : "")}</div>
+<h3><i></i>${status()}</h3>
+${
+  tab
+    ? `<div class="log" dir="ltr">${
+        game
+          .history()
+          .map(
+            (m, i) =>
+              (i % 2 ? "" : "<b>" + fa(i / 2 + 1) + ".</b>") +
+              "<span>" +
+              m +
+              "</span>",
+          )
+          .join("") || "هنوز حرکتی انجام نشده"
+      }</div>`
+    : `<div class="tip"><strong>${icon(Lightbulb)} نکتهٔ مربی</strong><p>${advice()}</p></div>`
+}
+<div class="actions">${btn("hint", Lightbulb, "راهنمایی")}${btn("undo", Undo2, "برگشت")}${btn("flip", Repeat2, "چرخش")}${btn("flag", Flag, "تسلیم")}</div>
+${btn("new", Plus, "بازی جدید", "primary")}</section></aside>`;
+}
+function render() {
+  document.body.classList.toggle("blue", !!state.blue);
+  $("header").innerHTML =
+    `<div class="row"><b class="brand">${piece({ type: "n", color: "w" })}رخ</b><nav>${btn("play", Swords, "بازی", lesson === null ? "active" : "")}${btn("learn", GraduationCap, "آموزش", lesson !== null ? "active" : "")}${btn("stats", ChartNoAxesColumn, "پیشرفت")}</nav><div class="row">${btn("sound", state.mute ? VolumeX : Volume2, "صدا", "square", true)}${btn("settings", Settings, "تنظیمات", "square", true)}</div></div>`;
+  $("main").innerHTML =
+    lesson === null
+      ? `<div class="arena">${player(flip ? "w" : "b")}${board()}${player(flip ? "b" : "w")}</div>${panel()}`
+      : lessonView();
+  if ($(".log")) $(".log").scrollTop = 99999;
+}
+function cancel() {
+  worker?.terminate();
+  clearTimeout(timer);
+  thinking = false;
+  selected = hint = null;
+}
+function compute(help = false) {
+  cancel();
+  thinking = help;
+  render();
+  timer = setTimeout(
+    () => {
+      worker = new Worker(new URL("./worker.js", import.meta.url), {
+        type: "module",
+      });
+      worker.onmessage = ({ data }) => {
+        cancel();
+        if (help) {
+          hint = game.moves({ verbose: true }).find((m) => m.san === data);
+          render();
+        } else move(data);
+      };
+      worker.postMessage([game.fen(), help ? 4 : state.level]);
+    },
+    help ? 0 : 550,
+  );
+}
+function update() {
+  state.moves = game.history();
+  if (over()) {
+    state.results.push(
+      state.resigned
+        ? "loss"
+        : game.isDraw()
+          ? "draw"
+          : game.turn() === state.side
+            ? "loss"
+            : "win",
+    );
+  }
+  save();
+  render();
+  if (!over() && game.turn() !== state.side) compute();
+}
+let audio;
+function move(m) {
+  cancel();
+  if (lesson !== null) return practice(m);
+  game.move(m);
+  update();
+  if (!state.mute && audio) {
+    const osc = audio.createOscillator(),
+      gain = audio.createGain();
+    osc.connect(gain);
+    gain.connect(audio.destination);
+    osc.frequency.value = game.inCheck() ? 700 : 380;
+    gain.gain.setValueAtTime(0.14, audio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.12);
+    osc.start();
+    osc.stop(audio.currentTime + 0.13);
+  }
+}
+function square(s) {
+  if (lesson === null && (over() || game.turn() !== state.side)) return;
+  if (lesson !== null && solved) return;
+  if (selected) {
+    const options = game
+      .moves({ square: selected, verbose: true })
+      .filter((m) => m.to === s);
+    if (options.length > 1)
+      return dialog(
+        "ارتقای سرباز",
+        options
+          .map((m) =>
+            btn("promote-" + m.promotion, null, names[m.promotion], "choice"),
+          )
+          .join("") + `<input type="hidden" value="${s}">`,
+      );
+    if (options.length) return move(options[0].san);
+  }
+  cancelSelection(s);
+}
+function cancelSelection(s) {
+  selected = selected !== s && game.get(s)?.color === game.turn() ? s : null;
+  render();
+}
+let level, side;
+function picker() {
+  dialog(
+    "بازی جدید",
+    `<p>سطح حریف را انتخاب کنید. امتیازها تقریبی‌اند.</p>` +
+      bots
+        .map(
+          ([name, rating, label, , , h], i) =>
+            `<button class="choice ${level === i ? "chosen" : ""}" data-a="bot-${i}"><img width="40" style="filter:hue-rotate(${h}deg)" src="/bot.svg">${name} • ${label}<b>${fa(rating)}</b></button>`,
+        )
+        .join("") +
+      `<div class="tabs">${btn("side-w", null, "سفید", side === "w" ? "active" : "")}${btn("side-b", null, "سیاه", side === "b" ? "active" : "")}</div>${state.moves.length && !over() ? "<p>بازی فعلی جایگزین می‌شود.</p>" : ""}${btn("start", Swords, "شروع بازی", "primary")}`,
+  );
+}
+document.onclick = (e) => {
+  const action = e.target.closest("button")?.dataset.a;
+  if (!action) return;
+  audio ??= new AudioContext();
+  const [a, v] = action.split("-");
+  switch (a) {
+    case "close":
+      return modal.close();
+    case "sq":
+      return square(v);
+    case "promote":
+      modal.close();
+      return move({
+        from: selected,
+        to: $("dialog input").value,
+        promotion: v,
+      });
+    case "new":
+      level = state.level;
+      side = state.side;
+      return picker();
+    case "bot":
+      level = +v;
+      return picker();
+    case "side":
+      side = v;
+      return picker();
+    case "start":
+      cancel();
+      modal.close();
+      game = new Chess();
+      Object.assign(state, { side, level, resigned: false });
+      flip = side === "b";
+      tab = 0;
+      return update();
+    case "flag":
+      if (!over())
+        dialog("تسلیم می‌شوید؟", btn("resign", Flag, "ثبت باخت", "primary"));
+      return;
+    case "resign":
+      modal.close();
+      if (over()) return;
+      cancel();
+      state.resigned = true;
+      return update();
+    case "undo":
+      if (over() || !game.history().length) return;
+      cancel();
+      game.undo();
+      if (game.turn() !== state.side) game.undo();
+      return update();
+    case "hint":
+      if (over() || game.turn() !== state.side) return;
+      tab = 0;
+      return compute(true);
+    case "flip":
+      flip = !flip;
+      break;
+    case "log":
+      tab = 1;
+      break;
+    case "guide":
+      tab = 0;
+      break;
+    case "sound":
+      state.mute = !state.mute;
+      save();
+      break;
+    case "settings":
+      return dialog(
+        "تنظیمات",
+        btn("theme", RefreshCw, "تغییر رنگ صفحه", "choice") +
+          btn(
+            "dots",
+            Lightbulb,
+            state.hide ? "نمایش حرکت‌های مجاز" : "پنهان کردن حرکت‌های مجاز",
+            "choice",
+          ),
+      );
+    case "theme":
+      state.blue = !state.blue;
+      save();
+      modal.close();
+      break;
+    case "dots":
+      state.hide = !state.hide;
+      save();
+      modal.close();
+      break;
+    default:
+      return education(a, v);
+  }
+  render();
+};
+render();
+if (!over() && game.turn() !== state.side) compute();
