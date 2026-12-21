@@ -213,14 +213,27 @@ function compute(help = false) {
   timer = setTimeout(
     () => {
       worker = new BotWorker();
+      const history = game.history();
+      const key = state.level + ":" + history.join(" ");
       worker.onmessage = ({ data }) => {
         cancel();
         if (help) {
           hint = game.moves({ verbose: true }).find((m) => m.san === data);
           render();
-        } else move(data);
+        } else {
+          if (history.length < 2) {
+            state.starts ??= {};
+            state.starts[key] = data;
+          }
+          move(data);
+        }
       };
-      worker.postMessage([game.fen(), help ? 4 : state.level]);
+      worker.postMessage([
+        game.fen(),
+        help ? 4 : state.level,
+        history,
+        help ? null : state.starts?.[key],
+      ]);
     },
     help ? 0 : 550,
   );

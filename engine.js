@@ -1,3 +1,4 @@
+import { opening } from "./openings.js";
 import { Chess } from "chess.js";
 export const bots = [
   ["پیکو", 400, "تازه‌کار", 0, 0.78, 0],
@@ -43,10 +44,12 @@ function search(game, depth, a, b, limit) {
   }
   return a;
 }
-export function choose(fen, level) {
+export function choose(fen, level, history, previous) {
   const game = new Chess(fen),
     moves = game.moves();
   if (!moves.length) return null;
+  const book = opening(history, level, previous, moves);
+  if (book) return book;
   const [, , , depth, random] = bots[level];
   let best = moves[Math.floor(Math.random() * moves.length)];
   if (!depth || Math.random() < random) return best;
