@@ -1,3 +1,5 @@
+import { challenge, streak, today } from "./challenges.js";
+import { Trophy } from "lucide";
 import { enableDrag } from "./drag.js";
 import { concert, composers } from "./concert.js";
 import BotWorker from "./worker.js?worker&inline";
@@ -51,6 +53,15 @@ function save() {
     console.warn("Could not save progress");
   }
 }
+state.days ??= [];
+state.theme ??= state.blue ? "aurora" : "night";
+let puzzleDay;
+const themes = {
+  night: "مهتاب",
+  aurora: "شفق",
+  sunset: "غروب",
+  forest: "جنگل",
+};
 const music = new Audio();
 music.volume = state.musicVolume ?? 0.35;
 document.body.append(music);
@@ -276,13 +287,15 @@ ${
 ${btn("new", Plus, "بازی جدید", "primary")}</section></aside>`;
 }
 function render() {
-  document.body.classList.toggle("blue", !!state.blue);
+  document.body.dataset.theme = state.theme;
   $("header").innerHTML =
-    `<div class="row"><b class="brand">${piece({ type: "n", color: "w" })}رخ</b><nav>${btn("play", Swords, "بازی", lesson === null ? "active" : "")}${btn("learn", GraduationCap, "آموزش", lesson !== null ? "active" : "")}${btn("stats", ChartNoAxesColumn, "پیشرفت")}</nav><div class="row">${musicButton()}${btn("sound", state.mute ? VolumeX : Volume2, "صدای حرکت مهره‌ها", "square", true)}${btn("settings", Settings, "تنظیمات", "square", true)}</div></div>`;
+    `<div class="row"><b class="brand">${piece({ type: "n", color: "w" })}رخ</b><nav>${btn("play", Swords, "بازی", lesson === null ? "active" : "")}${btn("learn", GraduationCap, "آموزش", Number.isInteger(lesson) ? "active" : "")}${btn("daily", Trophy, "چالش", lesson === "daily" ? "active" : "")}${btn("stats", ChartNoAxesColumn, "پیشرفت")}</nav><div class="row">${musicButton()}${btn("sound", state.mute ? VolumeX : Volume2, "صدای حرکت مهره‌ها", "square", true)}${btn("settings", Settings, "تنظیمات", "square", true)}</div></div>`;
   $("main").innerHTML =
     lesson === null
       ? `<div class="arena">${player(flip ? "w" : "b")}${board()}${player(flip ? "b" : "w")}</div>${panel()}`
-      : lessonView();
+      : lesson === "daily"
+        ? dailyView()
+        : lessonView();
   if ($(".log")) $(".log").scrollTop = 99999;
 }
 function cancel() {
@@ -519,7 +532,16 @@ document.onclick = (e) => {
       dialog(
         "تنظیمات",
         `<h4>تالار سمفونی</h4><select id="composer" class="choice" aria-label="آهنگساز">${composers.map((name, i) => `<option value="${i}" ${i === state.composer ? "selected" : ""}>${name}</option>`).join("")}</select><div class="tip"><div id="trackTitle" dir="auto" aria-live="polite"></div><a id="source" target="_blank" rel="noopener" hidden></a><div class="row">${btn("prevTrack", null, "قبلی")}${btn("music", Music, "پخش / مکث")}${btn("nextTrack", null, "بعدی")}</div></div><label class="choice row" for="musicVolume">صدای موسیقی<input id="musicVolume" dir="ltr" type="range" min="0" max="1" step="0.01" value="${music.volume}"></label>` +
-          btn("theme", RefreshCw, "تغییر رنگ صفحه", "choice") +
+          `<h4>فضای بازی</h4><div class="palette">${Object.entries(themes)
+            .map(([id, title]) =>
+              btn(
+                "theme-" + id,
+                null,
+                title,
+                id + (state.theme === id ? " chosen" : ""),
+              ),
+            )
+            .join("")}</div>` +
           btn(
             "dots",
             Lightbulb,
@@ -530,7 +552,7 @@ document.onclick = (e) => {
       refreshMusic();
       return;
     case "theme":
-      state.blue = !state.blue;
+      state.theme = v;
       save();
       modal.close();
       break;
@@ -599,7 +621,7 @@ function education(action, v) {
     return dialog(
       "پیشرفت من",
       progress() +
-        `<h4>بازی‌های تمام‌شده • ${fa(state.results.length)}</h4><p>برد ${counts[0]}　 مساوی ${counts[1]}　 باخت ${counts[2]}</p><p>پیشرفت شما در همین مرورگر ذخیره می‌شود.</p>` +
+        `<div class="metrics"><div><b>${fa(streak(state.days))}</b>روز پیاپی</div><div><b>${fa(state.days.length)}</b>چالش حل‌شده</div></div><h4>بازی‌های تمام‌شده • ${fa(state.results.length)}</h4><p>برد ${counts[0]}　 مساوی ${counts[1]}　 باخت ${counts[2]}</p><p>پیشرفت شما در همین مرورگر ذخیره می‌شود.</p>` +
         btn(
           next < 0 ? "learn" : "lesson-" + next,
           GraduationCap,
@@ -617,6 +639,17 @@ function education(action, v) {
     state.moves.forEach((m) => game.move(m));
     flip = state.side === "b";
     if (!over() && game.turn() !== state.side) compute();
+  } else if (action === "daily") {
+    cancel();
+    puzzleDay = today();
+    lesson = "daily";
+    const [fen, answer] = challenge(puzzleDay);
+    game = new Chess(fen);
+    flip = game.turn() === "b";
+    line = [answer];
+    step = 0;
+    replying = solved = false;
+    feedback = "";
   } else if (action === "lesson") {
     cancel();
     lesson = +v;
@@ -669,6 +702,13 @@ function practice(m) {
     }, 550);
   } else {
     solved = true;
+    if (lesson === "daily") {
+      if (!state.days.includes(puzzleDay)) state.days.push(puzzleDay);
+      save();
+      render();
+      glide(played);
+      return;
+    }
     feedback = lessons[lesson][5];
     if (!state.done.includes(lesson)) state.done.push(lesson);
     save();
@@ -767,4 +807,15 @@ function exportGame() {
   a.download = "rokh.pgn";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function dailyView() {
+  const side = flip ? "سیاه" : "سفید";
+  const complete = state.days.includes(puzzleDay);
+  return `<div class="arena"><div class="player row"><strong>چالش روز • مات در یک حرکت</strong><span class="tag">${side}</span></div>${board()}<div class="player row"><em>${solved ? "کیش و مات!" : feedback || "نوبت " + side + " است. بهترین حرکت را پیدا کنید."}</em></div></div>
+ <aside><section class="coach daily">
+ <div class="prize">${icon(Trophy)}<div><em>${new Date(puzzleDay * 86400000).toLocaleDateString("fa-IR", { day: "numeric", month: "long", timeZone: "UTC" })}</em><h2>${complete ? "چالش امروز حل شد" : "شکار شاه"}</h2></div></div>
+ <div class="metrics"><div><b>${fa(streak(state.days))}</b>روز پیاپی</div><div><b>${fa(state.days.length)}</b>چالش حل‌شده</div></div>
+ <div class="tip ${solved ? "success" : ""}"><strong>${icon(solved ? Sparkles : Lightbulb)}${solved ? "آفرین!" : "راهنمای حل"}</strong><p>${solved ? "شاه در کیش است و راه فرار ندارد. فردا یک موقعیت تازه منتظر شماست." : "اول همهٔ کیش‌ها را پیدا کنید. اگر حریف بتواند مهاجم را بگیرد، راه کیش را ببندد یا فرار کند، هنوز مات نشده است."}</p></div>
+ ${solved ? btn("daily", RefreshCw, "تمرین دوباره", "ghost") : btn("answer", Lightbulb, "نمایش راه‌حل", "ghost")}
+ ${btn("play", Swords, "بازگشت به بازی", "primary")}</section></aside>`;
 }

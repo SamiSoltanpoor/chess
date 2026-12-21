@@ -1,3 +1,4 @@
+import { challenge, today } from "./challenges.js";
 import { lessons } from "./lessons.js";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
@@ -128,6 +129,23 @@ try {
     await p.evaluate(() => JSON.parse(localStorage.rokh).moves[0]),
     firstMove,
   );
+  await click("settings");
+  await click("theme-aurora");
+  assert.equal(await p.locator("body").getAttribute("data-theme"), "aurora");
+  assert(await p.evaluate(() => document.body.scrollWidth <= innerWidth));
+  const [, answerToday] = challenge(today());
+  for (let n = 0; n < 2; n++) {
+    await click("daily");
+    await click("sq-" + answerToday.slice(0, 2));
+    await click("sq-" + answerToday.slice(2, 4));
+    if (answerToday[4]) await click("promote-" + answerToday[4]);
+    assert.equal(
+      await p.evaluate(() => JSON.parse(localStorage.rokh).days.length),
+      1,
+    );
+  }
+  await p.screenshot({ path: "/tmp/challenge.png", fullPage: true });
+  await click("play");
   await click("learn");
   await click("lesson-0");
   for (const [i, [, , line]] of lessons.entries()) {
