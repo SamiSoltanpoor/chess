@@ -26,6 +26,42 @@ try {
       return route.abort();
     });
   }
+  // Simulated Commons responses and silent PCM keep the test independent of external hosts.
+  await p.route("https://commons.wikimedia.org/**", (route) =>
+    route.fulfill({
+      headers: { "Access-Control-Allow-Origin": "*" },
+      json: {
+        query: {
+          pages: [1, 2].map((n) => ({
+            title: "File:Beethoven Symphony No. " + n + ".ogg",
+            imageinfo: [
+              {
+                url: "https://upload.wikimedia.org/" + n + ".ogg",
+                extmetadata: { Artist: { value: "Test Orchestra" } },
+              },
+            ],
+          })),
+        },
+      },
+    }),
+  );
+  const wav = Buffer.alloc(80044);
+  wav.write("RIFF");
+  wav.writeUInt32LE(wav.length - 8, 4);
+  wav.write("WAVEfmt ", 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(8000, 24);
+  wav.writeUInt32LE(8000, 28);
+  wav.writeUInt16LE(1, 32);
+  wav.writeUInt16LE(8, 34);
+  wav.write("data", 36);
+  wav.writeUInt32LE(80000, 40);
+  wav.fill(128, 44);
+  await p.route("https://upload.wikimedia.org/**", (route) =>
+    route.fulfill({ contentType: "audio/wav", body: wav }),
+  );
   await p.goto(url, { waitUntil: "networkidle" });
   await p.waitForSelector(".board");
   assert(await p.locator(".hero img").evaluate((img) => img.naturalWidth > 0));
@@ -39,10 +75,10 @@ try {
   await p.waitForFunction(
     () => document.querySelector("audio").currentTime > 0.1,
   );
-  assert(
-    await p
-      .locator("audio")
-      .evaluate((a) => a.duration > 124 && a.duration < 126),
+  await click("nextTrack");
+  assert.match(await p.locator("#trackTitle").innerText(), /No. 2/);
+  await p.waitForFunction(
+    () => document.querySelector("audio").currentTime > 0.1,
   );
   assert.match(await p.locator("dialog").innerText(), /بتهوون/);
   await p.locator("#musicVolume").fill("0.24");
@@ -51,9 +87,7 @@ try {
   await p.reload();
   await p.waitForSelector(".board");
   assert(
-    await p
-      .locator("audio")
-      .evaluate((a) => a.loop && a.paused && a.volume === 0.24),
+    await p.locator("audio").evaluate((a) => a.paused && a.volume === 0.24),
   );
   await click("music");
   await p.waitForFunction(

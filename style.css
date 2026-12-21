@@ -793,3 +793,22 @@ button:focus-visible {
     padding-inline: 6px;
   }
 }
+#composer {
+  color: white;
+  background: #373153;
+  font: inherit;
+}
+#trackTitle {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  line-height: 1.75;
+}
+#source {
+  color: var(--accent);
+  font-size: 12px;
+}
+#trackTitle ~ .row {
+  margin-top: 8px;
+  font-size: 14px;
+  gap: 2px;
+}

@@ -1,4 +1,4 @@
-import soundtrack from "./beethoven-9.mp3?inline";
+import { concert, composers } from "./concert.js";
 import BotWorker from "./worker.js?worker&inline";
 import avatarUrl from "./bot.svg?inline";
 import "@fontsource-variable/vazirmatn";
@@ -50,10 +50,15 @@ function save() {
     console.warn("Could not save progress");
   }
 }
-const music = new Audio(soundtrack);
-music.loop = true;
+const music = new Audio();
 music.volume = state.musicVolume ?? 0.35;
 document.body.append(music);
+let tracks = [],
+  track = 0,
+  request,
+  message = "",
+  failed = 0;
+state.composer ??= 0;
 function musicButton() {
   return btn(
     "music",
@@ -66,17 +71,98 @@ function musicButton() {
 function refreshMusic() {
   const control = $('[data-a="music"]');
   if (control) control.outerHTML = musicButton();
+  const label = $("#trackTitle");
+  if (!label) return;
+  const item = tracks[track];
+  label.textContent = message || item?.title || "پخش اینترنتی از ویکی‌مدیا";
+  const link = $("#source");
+  link.hidden = !item;
+  if (item) {
+    link.href = item.source;
+    link.textContent = "مشخصات اجرا و مجوز " + item.license;
+  }
 }
-music.onplaying = music.onpause = refreshMusic;
 function playMusic() {
-  if (!state.musicOff && music.paused) music.play().catch(refreshMusic);
+  if (state.musicOff || !tracks.length || !music.paused) return;
+  message = "";
+  music.play().catch((e) => {
+    if (e.name === "NotAllowedError") {
+      message = "برای پخش، دکمهٔ نت را بزنید.";
+      refreshMusic();
+    }
+  });
 }
-playMusic();
+function selectTrack(index) {
+  track = (index + tracks.length) % tracks.length;
+  state.recording = tracks[track].url;
+  save();
+  music.src = state.recording;
+  message = "";
+  refreshMusic();
+  playMusic();
+}
+async function loadMusic() {
+  request?.abort();
+  const controller = (request = new AbortController());
+  const timer = setTimeout(() => controller.abort(), 15000);
+  tracks = [];
+  failed = 0;
+  music.pause();
+  music.removeAttribute("src");
+  music.load();
+  message = "در حال دریافت فهرست اجراها…";
+  refreshMusic();
+  try {
+    const list = await concert(state.composer, controller.signal);
+    if (controller !== request) return;
+    tracks = list;
+    selectTrack(
+      Math.max(
+        0,
+        tracks.findIndex((t) => t.url === state.recording),
+      ),
+    );
+  } catch {
+    if (controller === request)
+      message =
+        "دریافت اجراها ممکن نشد. اینترنت را بررسی کنید یا آهنگساز دیگری انتخاب کنید.";
+  } finally {
+    clearTimeout(timer);
+    if (controller === request) {
+      request = null;
+      refreshMusic();
+    }
+  }
+}
+music.onplaying = () => {
+  failed = 0;
+  message = "";
+  refreshMusic();
+};
+music.onpause = refreshMusic;
+music.onended = () => selectTrack(track + 1);
+music.onerror = () => {
+  if (!tracks.length) return;
+  if (++failed < Math.min(3, tracks.length)) selectTrack(track + 1);
+  else {
+    message = "خطا در پخش. اجرای دیگری انتخاب کنید.";
+    refreshMusic();
+  }
+};
+if (!state.musicOff) loadMusic();
 function unlockMusic(e) {
-  if (!e.target.closest?.('[data-a="music"]')) playMusic();
+  if (!e.target.closest?.('[data-a="music"]') && !message.startsWith("خطا"))
+    playMusic();
 }
 document.addEventListener("click", unlockMusic, true);
 document.addEventListener("keydown", unlockMusic, true);
+document.addEventListener("change", (e) => {
+  if (e.target.id !== "composer") return;
+  state.composer = Number(e.target.value);
+  state.musicOff = false;
+  save();
+  loadMusic();
+});
 document.addEventListener("input", (e) => {
   if (e.target.id !== "musicVolume") return;
   state.musicVolume = music.volume = Number(e.target.value);
@@ -403,9 +489,17 @@ document.onclick = (e) => {
     case "guide":
       tab = 0;
       break;
+    case "nextTrack":
+    case "prevTrack":
+      state.musicOff = false;
+      save();
+      failed = 0;
+      if (!tracks.length) return loadMusic();
+      return selectTrack(track + (a === "nextTrack" ? 1 : -1));
     case "music":
-      state.musicOff = !music.paused;
+      state.musicOff = !music.paused || Boolean(request);
       if (state.musicOff) music.pause();
+      else if (!tracks.length) loadMusic();
       else playMusic();
       save();
       refreshMusic();
@@ -415,9 +509,9 @@ document.onclick = (e) => {
       save();
       break;
     case "settings":
-      return dialog(
+      dialog(
         "تنظیمات",
-        `<h4>بتهوون • سمفونی نهم</h4><p>سرود شادی از موومان چهارم · تنظیم دیجیتال</p><label class="choice row" for="musicVolume">صدای موسیقی<input id="musicVolume" dir="ltr" type="range" min="0" max="1" step="0.01" value="${music.volume}"></label>` +
+        `<h4>تالار سمفونی</h4><select id="composer" class="choice" aria-label="آهنگساز">${composers.map((name, i) => `<option value="${i}" ${i === state.composer ? "selected" : ""}>${name}</option>`).join("")}</select><div class="tip"><div id="trackTitle" dir="auto" aria-live="polite"></div><a id="source" target="_blank" rel="noopener" hidden></a><div class="row">${btn("prevTrack", null, "قبلی")}${btn("music", Music, "پخش / مکث")}${btn("nextTrack", null, "بعدی")}</div></div><label class="choice row" for="musicVolume">صدای موسیقی<input id="musicVolume" dir="ltr" type="range" min="0" max="1" step="0.01" value="${music.volume}"></label>` +
           btn("theme", RefreshCw, "تغییر رنگ صفحه", "choice") +
           btn(
             "dots",
@@ -426,6 +520,8 @@ document.onclick = (e) => {
             "choice",
           ),
       );
+      refreshMusic();
+      return;
     case "theme":
       state.blue = !state.blue;
       save();
