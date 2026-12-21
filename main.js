@@ -352,3 +352,95 @@ document.onclick = (e) => {
 };
 render();
 if (!over() && game.turn() !== state.side) compute();
+
+import { lessons, chapters, position } from "./lessons";
+let solved = false,
+  feedback = "";
+function progress() {
+  return `<p>${fa(state.done.length)} از ${fa(lessons.length)} تمرین کامل شده</p><progress value="${state.done.length}" max="${lessons.length}"></progress>`;
+}
+function education(action, v) {
+  if (action === "learn") {
+    dialog(
+      "مسیر یادگیری",
+      progress() +
+        lessons
+          .map(
+            ([name], i) =>
+              (chapters[i] ? `<h4>${chapters[i]}</h4>` : "") +
+              btn(
+                "lesson-" + i,
+                null,
+                fa(i + 1) + " • " + name + (state.done.includes(i) ? " ✓" : ""),
+                "choice " + (state.done.includes(i) ? "chosen" : ""),
+              ),
+          )
+          .join(""),
+    );
+    modal.scrollTop = 0;
+    return;
+  }
+  if (action === "stats") {
+    const counts = ["win", "draw", "loss"].map((key) =>
+      fa(state.results.filter((x) => x === key).length),
+    );
+    const next = lessons.findIndex((_, i) => !state.done.includes(i));
+    return dialog(
+      "پیشرفت من",
+      progress() +
+        `<h4>بازی‌های تمام‌شده • ${fa(state.results.length)}</h4><p>برد ${counts[0]}　 مساوی ${counts[1]}　 باخت ${counts[2]}</p><p>پیشرفت شما در همین مرورگر ذخیره می‌شود.</p>` +
+        btn(
+          next < 0 ? "learn" : "lesson-" + next,
+          GraduationCap,
+          next < 0 ? "مرور درس‌ها" : "ادامهٔ یادگیری",
+          "primary",
+        ),
+    );
+  }
+  modal.close();
+  if (action === "play") {
+    if (lesson === null) return;
+    cancel();
+    lesson = null;
+    game = new Chess();
+    state.moves.forEach((m) => game.move(m));
+    flip = state.side === "b";
+    if (!over() && game.turn() !== state.side) compute();
+  } else if (action === "lesson") {
+    cancel();
+    lesson = +v;
+    game = position(lessons[lesson][1]);
+    flip = false;
+    solved = false;
+    feedback = "";
+  } else if (action === "answer") {
+    const answer = lessons[lesson][2];
+    hint = { from: answer.slice(0, 2), to: answer.slice(2, 4) };
+    feedback = "از " + hint.from + " به " + hint.to + " حرکت کنید.";
+  }
+  render();
+  window.scrollTo(0, 0);
+}
+function practice(m) {
+  const played = game.move(m);
+  solved = played.lan === lessons[lesson][2];
+  if (!solved) {
+    game.undo();
+    feedback =
+      "این حرکت قانونی است، اما هدف تمرین چیز دیگری است. دوباره تلاش کنید.";
+  } else {
+    feedback = lessons[lesson][5];
+    if (!state.done.includes(lesson)) state.done.push(lesson);
+    save();
+  }
+  render();
+}
+function lessonView() {
+  const [title, , , text, task] = lessons[lesson];
+  const last = lesson === lessons.length - 1;
+  return `<div class="arena"><div class="player row"><strong>${title}</strong>${btn("learn", BookOpen, "همهٔ درس‌ها", "ghost")}</div>${board()}<div class="player row"><em>${solved ? "آفرین! تمرین حل شد" : task}</em></div></div>
+<aside><section class="coach"><div><em>درس ${fa(lesson + 1)} از ${fa(lessons.length)}</em><h2>${title}</h2><p>${text}</p></div>
+<div class="tip"><strong>${icon(solved ? Sparkles : Lightbulb)}${solved ? "نتیجهٔ حرکت" : "تمرین روی صفحه"}</strong><p>${solved ? "" : task}${feedback ? " " + feedback : ""}</p></div>
+${solved ? btn(last ? "stats" : "lesson-" + (lesson + 1), ChevronLeft, last ? "دیدن پیشرفت" : "درس بعدی", "primary") : btn("answer", Lightbulb, "نمایش راه‌حل", "primary")}
+${btn("lesson-" + lesson, RefreshCw, "تکرار تمرین", "ghost")}${btn("play", Swords, "بازگشت به بازی")}</section></aside>`;
+}

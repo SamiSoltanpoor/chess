@@ -488,3 +488,24 @@ dialog .primary {
     margin-left: -7px;
   }
 }
+progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+dialog {
+  scrollbar-width: thin;
+  scrollbar-color: #7868ad transparent;
+}
+h4 {
+  color: var(--accent);
+}
+.player em {
+  line-height: 1.55;
+}
+@media (max-width: 800px) {
+  .player:has(em) {
+    height: auto;
+    min-height: 55px;
+    padding: 7px;
+  }
+}

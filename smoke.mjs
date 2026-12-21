@@ -1,3 +1,4 @@
+import { lessons } from "./lessons.js";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
@@ -35,6 +36,23 @@ try {
   await p.waitForFunction(
     () => JSON.parse(localStorage.rokh).moves.length === 1,
   );
+  await click("learn");
+  await click("lesson-0");
+  for (const [i, [, , answer]] of lessons.entries()) {
+    if (i) await click("lesson-" + i);
+    await click("answer");
+    await click("sq-" + answer.slice(0, 2));
+    await click("sq-" + answer.slice(2, 4));
+    if (answer[4]) await click("promote-" + answer[4]);
+    assert.equal(
+      await p.evaluate(() => JSON.parse(localStorage.rokh).done.length),
+      i + 1,
+    );
+  }
+  await click("play");
+  await p.reload();
+  await click("stats");
+  assert.equal(await p.locator("progress").evaluate((e) => e.value), 24);
   assert.equal(errors.length, 0);
 } finally {
   await browser.close();
