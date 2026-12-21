@@ -779,3 +779,17 @@ button:focus-visible {
     transform: translateX(5%);
   }
 }
+#musicVolume {
+  accent-color: var(--accent);
+  width: 50%;
+  margin-right: auto;
+}
+@media (max-width: 370px) {
+  header .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  nav button {
+    padding-inline: 6px;
+  }
+}

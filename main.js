@@ -1,3 +1,4 @@
+import soundtrack from "./moonlight.mp3?inline";
 import BotWorker from "./worker.js?worker&inline";
 import avatarUrl from "./bot.svg?inline";
 import "@fontsource-variable/vazirmatn";
@@ -8,6 +9,7 @@ import { piece, landscape } from "./art";
 import {
   createElement,
   Swords,
+  Music,
   Volume2,
   VolumeX,
   Settings,
@@ -48,6 +50,38 @@ function save() {
     console.warn("Could not save progress");
   }
 }
+const music = new Audio(soundtrack);
+music.loop = true;
+music.volume = state.musicVolume ?? 0.35;
+document.body.append(music);
+function musicButton() {
+  return btn(
+    "music",
+    Music,
+    music.paused ? "پخش موسیقی" : "توقف موسیقی",
+    "square " + (music.paused ? "" : "active"),
+    true,
+  );
+}
+function refreshMusic() {
+  const control = $('[data-a="music"]');
+  if (control) control.outerHTML = musicButton();
+}
+music.onplaying = music.onpause = refreshMusic;
+function playMusic() {
+  if (!state.musicOff && music.paused) music.play().catch(refreshMusic);
+}
+playMusic();
+function unlockMusic(e) {
+  if (!e.target.closest?.('[data-a="music"]')) playMusic();
+}
+document.addEventListener("click", unlockMusic, true);
+document.addEventListener("keydown", unlockMusic, true);
+document.addEventListener("input", (e) => {
+  if (e.target.id !== "musicVolume") return;
+  state.musicVolume = music.volume = Number(e.target.value);
+  save();
+});
 let game = new Chess(),
   selected,
   flip = state.side === "b",
@@ -159,7 +193,7 @@ ${btn("new", Plus, "بازی جدید", "primary")}</section></aside>`;
 function render() {
   document.body.classList.toggle("blue", !!state.blue);
   $("header").innerHTML =
-    `<div class="row"><b class="brand">${piece({ type: "n", color: "w" })}رخ</b><nav>${btn("play", Swords, "بازی", lesson === null ? "active" : "")}${btn("learn", GraduationCap, "آموزش", lesson !== null ? "active" : "")}${btn("stats", ChartNoAxesColumn, "پیشرفت")}</nav><div class="row">${btn("sound", state.mute ? VolumeX : Volume2, "صدا", "square", true)}${btn("settings", Settings, "تنظیمات", "square", true)}</div></div>`;
+    `<div class="row"><b class="brand">${piece({ type: "n", color: "w" })}رخ</b><nav>${btn("play", Swords, "بازی", lesson === null ? "active" : "")}${btn("learn", GraduationCap, "آموزش", lesson !== null ? "active" : "")}${btn("stats", ChartNoAxesColumn, "پیشرفت")}</nav><div class="row">${musicButton()}${btn("sound", state.mute ? VolumeX : Volume2, "صدای حرکت مهره‌ها", "square", true)}${btn("settings", Settings, "تنظیمات", "square", true)}</div></div>`;
   $("main").innerHTML =
     lesson === null
       ? `<div class="arena">${player(flip ? "w" : "b")}${board()}${player(flip ? "b" : "w")}</div>${panel()}`
@@ -356,6 +390,13 @@ document.onclick = (e) => {
     case "guide":
       tab = 0;
       break;
+    case "music":
+      state.musicOff = !music.paused;
+      if (state.musicOff) music.pause();
+      else playMusic();
+      save();
+      refreshMusic();
+      return;
     case "sound":
       state.mute = !state.mute;
       save();
@@ -363,7 +404,8 @@ document.onclick = (e) => {
     case "settings":
       return dialog(
         "تنظیمات",
-        btn("theme", RefreshCw, "تغییر رنگ صفحه", "choice") +
+        `<label class="choice row" for="musicVolume">صدای موسیقی<input id="musicVolume" dir="ltr" type="range" min="0" max="1" step="0.01" value="${music.volume}"></label>` +
+          btn("theme", RefreshCw, "تغییر رنگ صفحه", "choice") +
           btn(
             "dots",
             Lightbulb,

@@ -35,6 +35,24 @@ try {
       .first()
       .click();
   await p.screenshot({ path: "/tmp/game.png" });
+  await click("settings");
+  await p.waitForFunction(
+    () => document.querySelector("audio").currentTime > 0.1,
+  );
+  await p.locator("#musicVolume").fill("0.24");
+  await click("close");
+  await click("music");
+  await p.reload();
+  await p.waitForSelector(".board");
+  assert(
+    await p
+      .locator("audio")
+      .evaluate((a) => a.loop && a.paused && a.volume === 0.24),
+  );
+  await click("music");
+  await p.waitForFunction(
+    () => document.querySelector("audio").currentTime > 0.1,
+  );
   await click("sq-e2");
   await click("sq-e4");
   await p.waitForFunction(
