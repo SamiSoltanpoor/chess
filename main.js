@@ -228,7 +228,7 @@ function move(m) {
 }
 function square(s) {
   if (lesson === null && (over() || game.turn() !== state.side)) return;
-  if (lesson !== null && solved) return;
+  if (lesson !== null && (solved || replying)) return;
   if (selected) {
     const options = game
       .moves({ square: selected, verbose: true })
@@ -362,7 +362,10 @@ render();
 if (!over() && game.turn() !== state.side) compute();
 
 import { lessons, chapters, position } from "./lessons";
-let solved = false,
+let line = [],
+  step = 0,
+  replying = false,
+  solved = false,
   feedback = "";
 function progress() {
   return `<p>${fa(state.done.length)} از ${fa(lessons.length)} تمرین کامل شده</p><progress value="${state.done.length}" max="${lessons.length}"></progress>`;
@@ -379,7 +382,13 @@ function education(action, v) {
               btn(
                 "lesson-" + i,
                 null,
-                fa(i + 1) + " • " + name + (state.done.includes(i) ? " ✓" : ""),
+                fa(i + 1) +
+                  " • " +
+                  name +
+                  (lessons[i][6]
+                    ? "　" + fa(1 + lessons[i][6].length) + " گام"
+                    : "") +
+                  (state.done.includes(i) ? " ✓" : ""),
                 "choice " + (state.done.includes(i) ? "chosen" : ""),
               ),
           )
@@ -418,11 +427,14 @@ function education(action, v) {
     cancel();
     lesson = +v;
     game = position(lessons[lesson][1]);
-    flip = false;
+    flip = game.turn() === "b";
+    step = 0;
+    replying = false;
+    line = lessons[lesson][2].split(" ");
     solved = false;
     feedback = "";
   } else if (action === "answer") {
-    const answer = lessons[lesson][2];
+    const answer = line[step];
     hint = { from: answer.slice(0, 2), to: answer.slice(2, 4) };
     feedback = "از " + hint.from + " به " + hint.to + " حرکت کنید.";
   }
@@ -431,12 +443,37 @@ function education(action, v) {
 }
 function practice(m) {
   const played = game.move(m);
-  solved = played.lan === lessons[lesson][2];
-  if (!solved) {
+  const answer = line[step];
+  if (played.lan !== answer) {
     game.undo();
     feedback =
-      "این حرکت قانونی است، اما هدف تمرین چیز دیگری است. دوباره تلاش کنید.";
+      played.from !== answer.slice(0, 2)
+        ? "این حرکت مجاز است. این بار با " +
+          names[game.get(answer.slice(0, 2)).type] +
+          " خانهٔ " +
+          answer.slice(0, 2) +
+          " امتحان کنید."
+        : played.to === answer.slice(2, 4)
+          ? "خانه درست است. مهرهٔ دیگری برای ارتقا انتخاب کنید."
+          : "مهره را درست انتخاب کردید. مقصد دیگری را امتحان کنید.";
+  } else if (step + 1 < line.length) {
+    replying = true;
+    feedback = "";
+    timer = setTimeout(() => {
+      const reply = game.move(line[step + 1]);
+      step += 2;
+      replying = false;
+      feedback =
+        "پاسخ حریف • " +
+        names[reply.piece] +
+        " از " +
+        reply.from +
+        " به " +
+        reply.to;
+      render();
+    }, 550);
   } else {
+    solved = true;
     feedback = lessons[lesson][5];
     if (!state.done.includes(lesson)) state.done.push(lesson);
     save();
@@ -444,11 +481,17 @@ function practice(m) {
   render();
 }
 function lessonView() {
-  const [title, , , text, task] = lessons[lesson];
+  const [title, , , text, first, , tasks] = lessons[lesson];
+  const task = replying
+    ? "آفرین! نوبت حریف است…"
+    : step
+      ? tasks[step / 2 - 1]
+      : first;
+  const count = (line.length + 1) / 2;
   const last = lesson === lessons.length - 1;
   return `<div class="arena"><div class="player row"><strong>${title}</strong>${btn("learn", BookOpen, "همهٔ درس‌ها", "ghost")}</div>${board()}<div class="player row"><em>${solved ? "آفرین! تمرین حل شد" : task}</em></div></div>
-<aside><section class="coach"><div><em>درس ${fa(lesson + 1)} از ${fa(lessons.length)}</em><h2>${title}</h2><p>${text}</p></div>
+<aside><section class="coach"><div><em>درس ${fa(lesson + 1)} از ${fa(lessons.length)}</em>${count > 1 ? '<span class="tag">گام ' + fa(step / 2 + 1) + " از " + fa(count) + "</span>" : ""}<h2>${title}</h2><p>${text}</p></div>
 <div class="tip"><strong>${icon(solved ? Sparkles : Lightbulb)}${solved ? "نتیجهٔ حرکت" : "تمرین روی صفحه"}</strong><p>${solved ? "" : task}${feedback ? " " + feedback : ""}</p></div>
-${solved ? btn(last ? "stats" : "lesson-" + (lesson + 1), ChevronLeft, last ? "دیدن پیشرفت" : "درس بعدی", "primary") : btn("answer", Lightbulb, "نمایش راه‌حل", "primary")}
+${replying ? "" : solved ? btn(last ? "stats" : "lesson-" + (lesson + 1), ChevronLeft, last ? "دیدن پیشرفت" : "درس بعدی", "primary") : btn("answer", Lightbulb, "نمایش راه‌حل", "primary")}
 ${btn("lesson-" + lesson, RefreshCw, "تکرار تمرین", "ghost")}${btn("play", Swords, "بازگشت به بازی")}</section></aside>`;
 }

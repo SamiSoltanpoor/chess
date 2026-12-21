@@ -53,12 +53,14 @@ try {
   );
   await click("learn");
   await click("lesson-0");
-  for (const [i, [, , answer]] of lessons.entries()) {
+  for (const [i, [, , line]] of lessons.entries()) {
     if (i) await click("lesson-" + i);
-    await click("answer");
-    await click("sq-" + answer.slice(0, 2));
-    await click("sq-" + answer.slice(2, 4));
-    if (answer[4]) await click("promote-" + answer[4]);
+    for (const answer of line.split(" ").filter((_, n) => n % 2 === 0)) {
+      await click("answer");
+      await click("sq-" + answer.slice(0, 2));
+      await click("sq-" + answer.slice(2, 4));
+      if (answer[4]) await click("promote-" + answer[4]);
+    }
     assert.equal(
       await p.evaluate(() => JSON.parse(localStorage.rokh).done.length),
       i + 1,
@@ -67,7 +69,10 @@ try {
   await click("play");
   await p.reload();
   await click("stats");
-  assert.equal(await p.locator("progress").evaluate((e) => e.value), 24);
+  assert.equal(
+    await p.locator("progress").evaluate((e) => e.value),
+    lessons.length,
+  );
   assert.deepEqual(requests, []);
   assert.equal(errors.length, 0);
 } finally {
