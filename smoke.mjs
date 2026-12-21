@@ -93,11 +93,17 @@ try {
   await p.waitForFunction(
     () => document.querySelector("audio").currentTime > 0.1,
   );
-  await click("sq-e2");
-  await click("sq-e4");
+  await p
+    .locator("main [aria-label=e2]")
+    .dragTo(p.locator("main [aria-label=e4]"));
   await p.waitForFunction(
     () => JSON.parse(localStorage.rokh).moves.length === 2,
   );
+  await click("log");
+  await click("review-0");
+  await click("seek-1");
+  assert(await p.locator("dialog [aria-label=e4] svg").count());
+  await click("close");
   await click("undo");
   await click("hint");
   await p.waitForSelector(".hint");

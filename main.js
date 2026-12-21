@@ -1,3 +1,4 @@
+import { enableDrag } from "./drag.js";
 import { concert, composers } from "./concert.js";
 import BotWorker from "./worker.js?worker&inline";
 import avatarUrl from "./bot.svg?inline";
@@ -187,10 +188,10 @@ function dialog(title, content) {
   modal.innerHTML = `<div class="row"><h2>${title}</h2>${btn("close", X, "بستن", "square", true)}</div>${content}`;
   modal.showModal();
 }
-function board() {
-  const last = game.history({ verbose: true }).at(-1);
-  const targets = selected
-    ? game.moves({ square: selected, verbose: true }).map((m) => m.to)
+function board(gamePosition = game, selection = selected, suggestion = hint) {
+  const last = gamePosition.history({ verbose: true }).at(-1);
+  const targets = selection
+    ? gamePosition.moves({ square: selection, verbose: true }).map((m) => m.to)
     : [];
   return (
     '<div class="board" dir="ltr">' +
@@ -199,8 +200,8 @@ function board() {
         r = Math.floor(j / 8),
         c = j % 8,
         s = "abcdefgh"[c] + (8 - r),
-        p = game.get(s);
-      return `<button aria-label="${s}" data-a="sq-${s}" class="${(r + c) % 2 ? "dark" : ""} ${selected === s ? "select" : ""} ${!state.hide && targets.includes(s) ? "target" : ""} ${[last?.from, last?.to].includes(s) ? "last" : ""} ${hint && [hint.from, hint.to].includes(s) ? "hint" : ""} ${p?.type === "k" && p.color === game.turn() && game.inCheck() ? "check" : ""}">${i % 8 === 0 ? "<small>" + s[1] + "</small>" : ""}${i >= 56 ? "<sub>" + s[0] + "</sub>" : ""}${p ? piece(p) : ""}</button>`;
+        p = gamePosition.get(s);
+      return `<button aria-label="${s}" data-a="sq-${s}" class="${(r + c) % 2 ? "dark" : ""} ${selection === s ? "select" : ""} ${!state.hide && targets.includes(s) ? "target" : ""} ${[last?.from, last?.to].includes(s) ? "last" : ""} ${suggestion && [suggestion.from, suggestion.to].includes(s) ? "hint" : ""} ${p?.type === "k" && p.color === gamePosition.turn() && gamePosition.inCheck() ? "check" : ""}">${i % 8 === 0 ? "<small>" + s[1] + "</small>" : ""}${i >= 56 ? "<sub>" + s[0] + "</sub>" : ""}${p ? piece(p) : ""}</button>`;
     }).join("") +
     "</div>"
   );
@@ -265,12 +266,10 @@ ${
           .map(
             (m, i) =>
               (i % 2 ? "" : "<b>" + fa(i / 2 + 1) + ".</b>") +
-              "<span>" +
-              m +
-              "</span>",
+              btn("review-" + (i + 1), null, m),
           )
           .join("") || "هنوز حرکتی انجام نشده"
-      }</div>`
+      }</div>${game.history().length ? btn("review-0", History, "مرور از ابتدا", "ghost") : ""}`
     : `<div class="tip"><strong>${icon(Lightbulb)} نکتهٔ مربی</strong><p>${advice()}</p></div>`
 }
 <div class="actions">${btn("hint", Lightbulb, "راهنمایی")}${btn("undo", Undo2, "برگشت")}${btn("flip", Repeat2, "چرخش")}${btn("flag", Flag, "تسلیم")}</div>
@@ -343,6 +342,7 @@ function update() {
 }
 let audio;
 function glide({ from, to, flags }) {
+  if (dropping) return;
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   function slide(start, end) {
     const origin = $('[data-a="sq-' + start + '"]');
@@ -431,6 +431,13 @@ document.onclick = (e) => {
   audio ??= new AudioContext();
   const [a, v] = action.split("-");
   switch (a) {
+    case "review":
+      replay = game.history();
+      return review(+v);
+    case "seek":
+      return review(+v);
+    case "pgn":
+      return exportGame();
     case "close":
       return modal.close();
     case "sq":
@@ -683,4 +690,81 @@ function lessonView() {
 <div class="tip ${solved ? "success" : ""}" aria-live="polite"><strong>${icon(solved ? Sparkles : Lightbulb)}${solved ? "نتیجهٔ حرکت" : "تمرین روی صفحه"}</strong><p>${solved ? "" : task}${feedback ? " " + feedback : ""}</p></div>
 ${replying ? "" : solved ? btn(last ? "stats" : "lesson-" + (lesson + 1), ChevronLeft, last ? "دیدن پیشرفت" : "درس بعدی", "primary") : btn("answer", Lightbulb, "نمایش راه‌حل", "primary")}
 ${btn("lesson-" + lesson, RefreshCw, "تکرار تمرین", "ghost")}${btn("play", Swords, "بازگشت به بازی")}</section></aside>`;
+}
+let dropping = false;
+enableDrag(
+  (from) =>
+    !modal.open &&
+    (lesson === null
+      ? !over() && game.turn() === state.side
+      : !solved && !replying) &&
+    game.get(from)?.color === game.turn(),
+  (from) => {
+    selected = from;
+    render();
+  },
+  (to) => {
+    dropping = true;
+    try {
+      square(to);
+    } finally {
+      dropping = false;
+    }
+  },
+);
+let replay;
+function review(ply) {
+  const snapshot = new Chess();
+  for (const move of replay.slice(0, ply)) snapshot.move(move);
+  const last = snapshot.history({ verbose: true }).at(-1);
+  const caption = last
+    ? (last.color === "w" ? "سفید" : "سیاه") +
+      " • " +
+      names[last.piece] +
+      " از " +
+      last.from +
+      " به " +
+      last.to +
+      (last.captured ? " • گرفتن " + names[last.captured] : "") +
+      (snapshot.isCheckmate() ? " • مات" : snapshot.inCheck() ? " • کیش" : "")
+    : "چیدمان آغازین";
+  dialog(
+    "مرور بازی",
+    `<div class="replay"><p>${caption}</p>${board(snapshot, null, null)}<div class="row" dir="ltr">${btn("seek-" + Math.max(0, ply - 1), null, "‹ قبلی", "ghost")}<b>${fa(ply)} / ${fa(replay.length)}</b>${btn("seek-" + Math.min(replay.length, ply + 1), null, "بعدی ›", "ghost")}</div><input dir="ltr" type="range" min="0" max="${replay.length}" value="${ply}" aria-label="مرور حرکت">${btn("pgn", null, "دانلود بازی (PGN)", "choice")}</div>`,
+  );
+  $(".replay .board").inert = true;
+  $("dialog input").onchange = (e) => review(+e.target.value);
+}
+function exportGame() {
+  const snapshot = new Chess();
+  for (const move of replay) snapshot.move(move);
+  snapshot.header(
+    "White",
+    state.side === "w" ? "Player" : bot()[0],
+    "Black",
+    state.side === "b" ? "Player" : bot()[0],
+  );
+  const winner = state.resigned
+    ? state.side === "w"
+      ? "b"
+      : "w"
+    : snapshot.turn() === "w"
+      ? "b"
+      : "w";
+  const result =
+    state.resigned || snapshot.isCheckmate()
+      ? winner === "w"
+        ? "1-0"
+        : "0-1"
+      : snapshot.isDraw()
+        ? "1/2-1/2"
+        : "*";
+  snapshot.header("Result", result);
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(
+    new Blob([snapshot.pgn()], { type: "application/x-chess-pgn" }),
+  );
+  a.download = "rokh.pgn";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }

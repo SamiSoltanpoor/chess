@@ -812,3 +812,41 @@ button:focus-visible {
   font-size: 14px;
   gap: 2px;
 }
+main .board button:has(.piece) {
+  touch-action: none;
+  cursor: grab;
+}
+.board {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.board .landing {
+  box-shadow: inset 0 0 0 4px var(--accent);
+}
+.floating {
+  position: fixed;
+  z-index: 100;
+  transform: translate(-50%, -55%);
+  filter: drop-shadow(0 10px 6px #10072677);
+  pointer-events: none;
+}
+.replay .board {
+  width: 100%;
+  margin: 16px 0;
+  pointer-events: none;
+}
+.replay input {
+  width: 100%;
+  accent-color: var(--accent);
+  margin-top: 16px;
+}
+dialog:has(.replay) {
+  width: min(94vw, 60vh, 570px);
+}
+.log button {
+  padding: 3px;
+  background: #ffffff0f;
+}
+.log button:hover {
+  background: #65f3dc33;
+}
