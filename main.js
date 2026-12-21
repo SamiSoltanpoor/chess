@@ -1,4 +1,4 @@
-import soundtrack from "./moonlight.mp3?inline";
+import soundtrack from "./beethoven-9.mp3?inline";
 import BotWorker from "./worker.js?worker&inline";
 import avatarUrl from "./bot.svg?inline";
 import "@fontsource-variable/vazirmatn";
@@ -404,7 +404,7 @@ document.onclick = (e) => {
     case "settings":
       return dialog(
         "تنظیمات",
-        `<label class="choice row" for="musicVolume">صدای موسیقی<input id="musicVolume" dir="ltr" type="range" min="0" max="1" step="0.01" value="${music.volume}"></label>` +
+        `<h4>بتهوون • سمفونی نهم</h4><p>سرود شادی از موومان چهارم · تنظیم دیجیتال</p><label class="choice row" for="musicVolume">صدای موسیقی<input id="musicVolume" dir="ltr" type="range" min="0" max="1" step="0.01" value="${music.volume}"></label>` +
           btn("theme", RefreshCw, "تغییر رنگ صفحه", "choice") +
           btn(
             "dots",

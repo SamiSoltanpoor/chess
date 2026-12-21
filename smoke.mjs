@@ -39,6 +39,12 @@ try {
   await p.waitForFunction(
     () => document.querySelector("audio").currentTime > 0.1,
   );
+  assert(
+    await p
+      .locator("audio")
+      .evaluate((a) => a.duration > 124 && a.duration < 126),
+  );
+  assert.match(await p.locator("dialog").innerText(), /بتهوون/);
   await p.locator("#musicVolume").fill("0.24");
   await click("close");
   await click("music");
